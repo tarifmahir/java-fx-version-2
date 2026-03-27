@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+
+<StackPane
+    xmlns="http://javafx.com/javafx"
+    xmlns:fx="http://javafx.com/fxml"
+    fx:controller="com.example.uni_fx.LoginController"
+    stylesheets="@chat.css"
+    prefWidth="420"
+    prefHeight="300"
+    styleClass="root-pane">
+
+    <VBox alignment="CENTER" spacing="20" maxWidth="300">
+        <padding><Insets top="40" right="40" bottom="40" left="40"/></padding>
+
+        <!-- Brand -->
+        <Label fx:id="titleLabel"
+               text="UNIMSG"
+               styleClass="topbar-brand"
+               style="-fx-font-size: 28px;"/>
+
+        <Label text="lan messenger"
+               styleClass="topbar-status"
+               style="-fx-font-size: 12px;"/>
+
+        <!-- Username field -->
+        <TextField fx:id="usernameField"
+                   promptText="choose a username"
+                   styleClass="input-field"
+                   maxWidth="260"
+                   onAction="#handleConnect"/>
+
+        <!-- Connect button -->
+        <Button fx:id="connectButton"
+                text="CONNECT"
+                onAction="#handleConnect"
+                styleClass="btn-send"
+                maxWidth="260"
+                prefWidth="260"/>
+
+        <!-- Error -->
+        <Label fx:id="errorLabel"
+               text=""
+               styleClass="topbar-status"
+               style="-fx-text-fill: #ff6b6b;"
+               wrapText="true"
+               maxWidth="260"/>
+    </VBox>
+
+</StackPane>
