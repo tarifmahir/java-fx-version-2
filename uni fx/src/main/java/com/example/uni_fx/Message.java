@@ -8,6 +8,8 @@ public class Message implements Serializable {
     private String sender;
     private String receiver;
     private String content;
+    private String groupId;
+    private String membersCsv;
 
     // ── File transfer fields ──────────────────────────────────────────────────
     private String fileName;
@@ -55,12 +57,41 @@ public class Message implements Serializable {
         return m;
     }
 
+    public static Message groupCreate(String sender, String groupId,
+                                      String groupName, String membersCsv) {
+        Message m = new Message(MessageType.GROUP_CREATE, sender, null, groupName);
+        m.groupId = groupId;
+        m.membersCsv = membersCsv;
+        return m;
+    }
+
+    public static Message groupCreated(String sender, String receiver,
+                                       String groupId, String groupName) {
+        Message m = new Message(MessageType.GROUP_CREATED, sender, receiver, groupName);
+        m.groupId = groupId;
+        return m;
+    }
+
+    public static Message groupChat(String sender, String groupId, String content) {
+        Message m = new Message(MessageType.GROUP_CHAT, sender, null, content);
+        m.groupId = groupId;
+        return m;
+    }
+
+    public static Message historyRequest(String sender, String receiver, String groupId, String kind) {
+        Message m = new Message(MessageType.HISTORY_REQUEST, sender, receiver, kind);
+        m.groupId = groupId;
+        return m;
+    }
+
     // ── Getters ───────────────────────────────────────────────────────────────
 
     public MessageType getType()      { return type; }
     public String      getSender()    { return sender; }
     public String      getReceiver()  { return receiver; }
     public String      getContent()   { return content; }
+    public String      getGroupId()   { return groupId; }
+    public String      getMembersCsv(){ return membersCsv; }
     public String      getFileName()  { return fileName; }
     public long        getFileSize()  { return fileSize; }
     public int         getTotalChunks(){ return totalChunks; }

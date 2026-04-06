@@ -8,10 +8,18 @@ public enum MessageType implements Serializable {
     JOIN,
     JOIN_OK,
     USERNAME_TAKEN,
+    LOGIN,
+    LOGIN_OK,
+    LOGIN_FAILED,
 
     // ── Chat ─────────────────────────────────────────────
     CHAT,
     PRIVATE,
+    GROUP_CREATE,
+    GROUP_CREATED,
+    GROUP_CHAT,
+    HISTORY_REQUEST,
+    HISTORY_END,
     USER_LIST,
     LEAVE,
 

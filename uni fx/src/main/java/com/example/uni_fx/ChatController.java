@@ -33,6 +33,7 @@ public class ChatController {
     @FXML private Button     fileButton;
     @FXML private Button     callButton;       // 📞 start call
     @FXML private Button     groupCallButton;  // 👥 start group call
+    @FXML private Button     newGroupButton;
     @FXML private HBox       callBar;          // shown during active call
     @FXML private Label      callStatusLabel;  // "In call with alice..."
     @FXML private Button     muteButton;       // 🎤 / 🔇
@@ -41,19 +42,27 @@ public class ChatController {
     @FXML private Label      chatTargetLabel;
     @FXML private Label      statusLabel;
     @FXML private Button     clearPrivateButton;
+    @FXML private ListView<String> groupListView;
+    @FXML private Button     closeBtn;
+    @FXML private Button     fullscreenBtn;
     @FXML private VBox       sidebarBox;
     @FXML private Label      onlineCountLabel;
+    @FXML private Label      groupCountLabel;
 
     // ── State ─────────────────────────────────────────────────────────────────
 
     private ClientConnection connection;
     private String           myUsername;
     private String           privateTarget = null;
+    private String           groupTarget = null;
+    private String           activeHistoryKey = "PUBLIC";
     private CallManager      callManager;
 
     private final Map<String, List<HBox>> chatHistory  = new ConcurrentHashMap<>();
     private final ObservableList<String>  onlineUsers  = FXCollections.observableArrayList();
+    private final ObservableList<String>  myGroups     = FXCollections.observableArrayList();
     private final Map<String, Integer>    unreadCounts = new ConcurrentHashMap<>();
+    private final Map<String, String>     groupNames   = new ConcurrentHashMap<>();
 
     // ── File transfer state ───────────────────────────────────────────────────
 
@@ -86,8 +95,21 @@ public class ChatController {
         chatHistory.put("PUBLIC", new ArrayList<>());
         userListView.setItems(onlineUsers);
         userListView.setCellFactory(lv -> new UserCell());
+        groupListView.setItems(myGroups);
+        groupListView.setCellFactory(lv -> new ListCell<>() {
+            @Override
+            protected void updateItem(String groupId, boolean empty) {
+                super.updateItem(groupId, empty);
+                if (empty || groupId == null) {
+                    setText(null);
+                } else {
+                    setText(groupNames.getOrDefault(groupId, groupId));
+                }
+            }
+        });
 
         setupUserListClickHandler();
+        setupGroupListClickHandler();
         setupInputHandlers();
         setupCallHandlers();
         setupWindowCloseHandler();
@@ -98,6 +120,8 @@ public class ChatController {
         clearPrivateButton.setVisible(false);
         callBar.setVisible(false);
         callBar.setManaged(false);
+
+        requestPublicHistory();
     }
 
     // ── Window Close ─────────────────────────────────────────────────────────
@@ -117,6 +141,7 @@ public class ChatController {
         inputField.setOnKeyPressed(e -> { if (e.getCode() == KeyCode.ENTER) handleSend(); });
         sendButton.setOnAction(e -> handleSend());
         fileButton.setOnAction(e -> showSendDialog());
+        newGroupButton.setOnAction(e -> showCreateGroupDialog());
     }
 
     // ── Call Handlers ─────────────────────────────────────────────────────────
@@ -136,10 +161,13 @@ public class ChatController {
         });
 
         groupCallButton.setOnAction(e -> {
-            String room = "room_" + System.currentTimeMillis();
+            if (groupTarget == null) {
+                showAlert("Select a group first, then start group call.");
+                return;
+            }
             try {
-                callManager.startGroupCall(room);
-                showCallBar("Group call started — waiting for others…");
+                callManager.startGroupCall(groupTarget);
+                showCallBar("Group call started — waiting for members...");
             } catch (Exception ex) {
                 showAlert("Could not start group call: " + ex.getMessage());
             }
@@ -162,9 +190,13 @@ public class ChatController {
     private void handleSend() {
         String text = inputField.getText().trim();
         if (text.isEmpty()) return;
-        connection.send(privateTarget != null
-                ? new Message(MessageType.PRIVATE, myUsername, privateTarget, text)
-                : new Message(MessageType.CHAT,    myUsername, null,          text));
+        if (groupTarget != null) {
+            connection.send(Message.groupChat(myUsername, groupTarget, text));
+        } else {
+            connection.send(privateTarget != null
+                    ? new Message(MessageType.PRIVATE, myUsername, privateTarget, text)
+                    : new Message(MessageType.CHAT,    myUsername, null,          text));
+        }
         inputField.clear();
     }
 
@@ -184,7 +216,7 @@ public class ChatController {
 
     private void appendSystemNote(String text) {
         HBox note = buildSystemNote(text);
-        String key = privateTarget != null ? privateTarget : "PUBLIC";
+        String key = activeHistoryKey != null ? activeHistoryKey : "PUBLIC";
         saveToHistory(key, note);
         appendNode(note);
     }
@@ -347,8 +379,9 @@ public class ChatController {
                     outgoingStatus.put(transferId, statusLbl);
                     HBox bubble = buildFileSentBubble(displayName, fileSize, totalChunks,
                             statusLbl, transferId, target);
-                    saveToHistory(target, bubble);
-                    if (target.equals(privateTarget)) appendNode(bubble);
+                    String historyKey = privateHistoryKey(target);
+                    saveToHistory(historyKey, bubble);
+                    if (historyKey.equals(activeHistoryKey)) appendNode(bubble);
                 });
 
                 connection.send(Message.fileMeta(myUsername, target, displayName, fileSize, totalChunks));
@@ -395,10 +428,13 @@ public class ChatController {
     @FXML
     private void handleClearPrivate() {
         privateTarget = null;
+        groupTarget = null;
+        activeHistoryKey = "PUBLIC";
         clearPrivateButton.setVisible(false);
         chatTargetLabel.setText("# public");
-        showHistory("PUBLIC");
+        requestPublicHistory();
         userListView.refresh();
+        groupListView.getSelectionModel().clearSelection();
         stage.setTitle("UNIMSG — " + myUsername);
     }
 
@@ -409,12 +445,29 @@ public class ChatController {
             String selected = userListView.getSelectionModel().getSelectedItem();
             if (selected == null || selected.equals(myUsername)) return;
             privateTarget = selected;
+            groupTarget = null;
+            activeHistoryKey = privateHistoryKey(selected);
             clearPrivateButton.setVisible(true);
             chatTargetLabel.setText("→ " + selected);
             unreadCounts.remove(selected);
             userListView.refresh();
-            chatHistory.putIfAbsent(selected, new ArrayList<>());
-            showHistory(selected);
+            groupListView.getSelectionModel().clearSelection();
+            requestPrivateHistory(selected);
+            stage.setTitle("UNIMSG — " + myUsername);
+        });
+    }
+
+    private void setupGroupListClickHandler() {
+        groupListView.setOnMouseClicked(e -> {
+            String selected = groupListView.getSelectionModel().getSelectedItem();
+            if (selected == null) return;
+            groupTarget = selected;
+            privateTarget = null;
+            activeHistoryKey = groupHistoryKey(selected);
+            clearPrivateButton.setVisible(true);
+            chatTargetLabel.setText("# " + groupNames.getOrDefault(selected, selected));
+            requestGroupHistory(selected);
+            userListView.getSelectionModel().clearSelection();
             stage.setTitle("UNIMSG — " + myUsername);
         });
     }
@@ -451,9 +504,29 @@ public class ChatController {
                     String  ck   = mine ? msg.getReceiver() : msg.getSender();
                     HBox    pb   = buildBubble(mine ? "PRIVATE_SENT" : "PRIVATE_RECV",
                             msg.getSender(), msg.getReceiver(), msg.getContent());
-                    saveToHistory(ck, pb);
-                    if (ck.equals(privateTarget)) appendNode(pb);
+                    String privateKey = privateHistoryKey(ck);
+                    saveToHistory(privateKey, pb);
+                    if (privateKey.equals(activeHistoryKey)) appendNode(pb);
                     else if (!mine) { unreadCounts.merge(ck, 1, Integer::sum); userListView.refresh(); flashTitle(ck); }
+                    break;
+
+                case GROUP_CREATED:
+                    registerGroup(msg.getGroupId(), msg.getContent());
+                    break;
+
+                case GROUP_CHAT:
+                    String incomingGroupId = msg.getGroupId();
+                    if (incomingGroupId == null || incomingGroupId.isBlank()) break;
+                    String groupKey = groupHistoryKey(incomingGroupId);
+                    HBox gb = buildBubble("GROUP", msg.getSender(), null, msg.getContent());
+                    saveToHistory(groupKey, gb);
+                    if (incomingGroupId.equals(groupTarget)) appendNode(gb);
+                    break;
+
+                case HISTORY_END:
+                    if (msg.getContent() != null && msg.getContent().equals(activeHistoryKey)) {
+                        showHistory(activeHistoryKey);
+                    }
                     break;
 
                 case FILE_META:   handleFileMeta(msg);   break;
@@ -508,7 +581,7 @@ public class ChatController {
 
     private void handleFileMeta(Message msg) {
         if (!msg.getReceiver().equals(myUsername)) return;
-        String key = msg.getSender() + "::" + msg.getFileName();
+        String key = privateHistoryKey(msg.getSender()) + "::" + msg.getFileName();
         incomingChunks.put(key, new byte[msg.getTotalChunks()][]);
         incomingReceived.put(key, 0);
         incomingLastTime.put(key, System.currentTimeMillis());
@@ -518,9 +591,10 @@ public class ChatController {
         statusLbl.getStyleClass().add("file-status");
         incomingProgress.put(key, bar); incomingStatus.put(key, statusLbl);
         String convoKey = msg.getSender();
+        String historyKey = privateHistoryKey(convoKey);
         HBox bubble = buildFileRecvBubble(msg.getSender(), msg.getFileName(), msg.getFileSize(), bar, statusLbl);
-        saveToHistory(convoKey, bubble);
-        if (convoKey.equals(privateTarget)) appendNode(bubble);
+        saveToHistory(historyKey, bubble);
+        if (historyKey.equals(activeHistoryKey)) appendNode(bubble);
         else { unreadCounts.merge(convoKey, 1, Integer::sum); userListView.refresh(); flashTitle(convoKey); }
     }
 
@@ -590,6 +664,33 @@ public class ChatController {
 
     private void saveToHistory(String key, HBox node) {
         chatHistory.computeIfAbsent(key, k -> new ArrayList<>()).add(node);
+    }
+
+    private void requestPublicHistory() {
+        activeHistoryKey = "PUBLIC";
+        chatHistory.put(activeHistoryKey, new ArrayList<>());
+        messageContainer.getChildren().clear();
+        connection.send(Message.historyRequest(myUsername, null, null, "PUBLIC"));
+    }
+
+    private void requestPrivateHistory(String otherUser) {
+        String key = privateHistoryKey(otherUser);
+        activeHistoryKey = key;
+        chatHistory.put(key, new ArrayList<>());
+        messageContainer.getChildren().clear();
+        connection.send(Message.historyRequest(myUsername, otherUser, null, "PRIVATE"));
+    }
+
+    private void requestGroupHistory(String groupId) {
+        String key = groupHistoryKey(groupId);
+        activeHistoryKey = key;
+        chatHistory.put(key, new ArrayList<>());
+        messageContainer.getChildren().clear();
+        connection.send(Message.historyRequest(myUsername, null, groupId, "GROUP"));
+    }
+
+    private String privateHistoryKey(String otherUser) {
+        return "PRIVATE::" + otherUser;
     }
 
     private void showHistory(String key) {
@@ -677,6 +778,72 @@ public class ChatController {
         onlineCountLabel.setText(onlineUsers.size() + " online");
     }
 
+    private void showCreateGroupDialog() {
+        List<String> candidates = new ArrayList<>(onlineUsers);
+        candidates.remove(myUsername);
+        if (candidates.isEmpty()) {
+            showAlert("No other online users available for group.");
+            return;
+        }
+
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("New Group");
+        ButtonType createBtn = new ButtonType("Create", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(createBtn, ButtonType.CANCEL);
+
+        TextField groupNameField = new TextField();
+        groupNameField.setPromptText("Group name");
+
+        ListView<String> memberPicker = new ListView<>(FXCollections.observableArrayList(candidates));
+        memberPicker.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
+        memberPicker.setPrefHeight(180);
+
+        VBox pane = new VBox(8,
+                new Label("Group name"), groupNameField,
+                new Label("Select members"), memberPicker);
+        pane.setPadding(new Insets(10));
+        dialog.getDialogPane().setContent(pane);
+
+        Optional<ButtonType> result = dialog.showAndWait();
+        if (result.isEmpty() || result.get() != createBtn) return;
+
+        String groupName = groupNameField.getText() == null ? "" : groupNameField.getText().trim();
+        if (groupName.isEmpty()) {
+            showAlert("Enter a group name.");
+            return;
+        }
+
+        List<String> selected = new ArrayList<>(memberPicker.getSelectionModel().getSelectedItems());
+        if (selected.isEmpty()) {
+            showAlert("Select at least one member.");
+            return;
+        }
+
+        String groupId = buildGroupId(groupName);
+        connection.send(Message.groupCreate(myUsername, groupId, groupName, String.join(",", selected)));
+    }
+
+    private String buildGroupId(String groupName) {
+        String normalized = groupName.toLowerCase().replaceAll("[^a-z0-9_-]", "_");
+        if (normalized.isBlank()) normalized = "group";
+        return normalized + "_" + System.currentTimeMillis();
+    }
+
+    private String groupHistoryKey(String groupId) {
+        return "GROUP::" + groupId;
+    }
+
+    private void registerGroup(String groupId, String groupName) {
+        if (groupId == null || groupId.isBlank()) return;
+        groupNames.put(groupId, (groupName == null || groupName.isBlank()) ? groupId : groupName);
+        if (!myGroups.contains(groupId)) {
+            myGroups.add(groupId);
+            groupCountLabel.setText(String.valueOf(myGroups.size()));
+        }
+        groupListView.refresh();
+        chatHistory.putIfAbsent(groupHistoryKey(groupId), new ArrayList<>());
+    }
+
     private void flashTitle(String fromUser) { stage.setTitle("💬 DM from " + fromUser + " — UNIMSG"); }
 
     private void scrollToBottom() { Platform.runLater(() -> messageScrollPane.setVvalue(1.0)); }
@@ -691,6 +858,14 @@ public class ChatController {
         if (b < 1024*1024) return String.format("%.1f KB", b/1024.0);
         if (b < 1024*1024*1024) return String.format("%.1f MB", b/(1024.0*1024));
         return String.format("%.2f GB", b/(1024.0*1024*1024));
+    }
+
+    public Button getCloseBtn() {
+        return closeBtn;
+    }
+
+    public Button getFullscreenBtn() {
+        return fullscreenBtn;
     }
 
     // ── UserCell ──────────────────────────────────────────────────────────────

@@ -1,53 +1,37 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.scene.control.*?>
-<?import javafx.scene.layout.*?>
 <?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
 
-<StackPane
-    xmlns="http://javafx.com/javafx"
-    xmlns:fx="http://javafx.com/fxml"
-    fx:controller="com.example.uni_fx.LoginController"
-    stylesheets="@chat.css"
-    prefWidth="420"
-    prefHeight="300"
-    styleClass="root-pane">
+<StackPane prefHeight="604.0" prefWidth="696.0" styleClass="root-pane" stylesheets="@chat.css" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.uni_fx.LoginController">
 
-    <VBox alignment="CENTER" spacing="20" maxWidth="300">
-        <padding><Insets top="40" right="40" bottom="40" left="40"/></padding>
+    <HBox alignment="CENTER_RIGHT" spacing="8" StackPane.alignment="TOP_RIGHT">
+        <padding><Insets top="12" right="12" bottom="0" left="0" /></padding>
+        <Button fx:id="fullscreenBtn" styleClass="btn-ghost" text="[ ]" />
+        <Button fx:id="closeBtn" styleClass="btn-ghost" text="X" />
+    </HBox>
+
+    <VBox alignment="CENTER" maxWidth="422.0" prefHeight="314.0" prefWidth="422.0" spacing="20">
+        <padding><Insets bottom="40" left="40" right="40" top="40" /></padding>
 
         <!-- Brand -->
-        <Label fx:id="titleLabel"
-               text="UNIMSG"
-               styleClass="topbar-brand"
-               style="-fx-font-size: 28px;"/>
+        <Label fx:id="titleLabel" style="-fx-font-size: 28px;" styleClass="topbar-brand" text="goriber messenger" />
 
-        <Label text="lan messenger"
-               styleClass="topbar-status"
-               style="-fx-font-size: 12px;"/>
+        <Label style="-fx-font-size: 12px;" styleClass="topbar-status" text="lan messenger" />
 
         <!-- Username field -->
-        <TextField fx:id="usernameField"
-                   promptText="choose a username"
-                   styleClass="input-field"
-                   maxWidth="260"
-                   onAction="#handleConnect"/>
-
-        <!-- Connect button -->
-        <Button fx:id="connectButton"
-                text="CONNECT"
-                onAction="#handleConnect"
-                styleClass="btn-send"
-                maxWidth="260"
-                prefWidth="260"/>
-
-        <!-- Error -->
-        <Label fx:id="errorLabel"
-               text=""
-               styleClass="topbar-status"
-               style="-fx-text-fill: #ff6b6b;"
-               wrapText="true"
-               maxWidth="260"/>
+        <TextField fx:id="usernameField" maxWidth="260" onAction="#handleLogin" promptText="Naam ki?" styleClass="input-field" />
+        <PasswordField fx:id="passwordField" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" onAction="#handleLogin" prefHeight="40.0" prefWidth="260.0" promptText="password de" />
+      <Button fx:id="connectButton" maxWidth="260" onAction="#handleLogin" prefWidth="260" styleClass="btn-send" text="LOGIN" />
+      <Button fx:id="registerButton" maxWidth="260" onAction="#handleRegister" prefWidth="260" styleClass="btn-ghost" text="REGISTER" />
+                <!-- Error -->
+        <Label fx:id="errorLabel" maxWidth="260" style="-fx-text-fill: #ff6b6b;" styleClass="topbar-status" text="" wrapText="true" />
     </VBox>
 
 </StackPane>

@@ -35,7 +35,7 @@ application {
     mainClass.set("com.example.uni_fx.MainApp")
 }
 
-tasks.named<JavaExec>("run") {
+tasks.withType<JavaExec>().configureEach {
     doFirst {
         jvmArgs = listOf(
             "--module-path", classpath.asPath,

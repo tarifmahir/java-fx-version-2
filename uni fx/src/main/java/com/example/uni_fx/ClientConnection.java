@@ -16,20 +16,21 @@ public class ClientConnection {
         return lastError;
     }
 
-    public boolean connect(String username) {
+    public boolean connect(String username, String password) {
         try {
+            lastError = null;
             socket = new Socket("localhost", 5000);
 
             out = new ObjectOutputStream(socket.getOutputStream());
             in  = new ObjectInputStream(socket.getInputStream());
 
             out.writeObject(new Message(
-                    MessageType.JOIN, username, null, null));
+                    MessageType.LOGIN, username, null, password));
             out.flush();
 
             Message response = (Message) in.readObject();
 
-            if (response.getType() == MessageType.JOIN_OK) {
+            if (response.getType() == MessageType.LOGIN_OK) {
                 return true;
             } else {
                 // Store whatever the server sent back (validation error or "taken")
