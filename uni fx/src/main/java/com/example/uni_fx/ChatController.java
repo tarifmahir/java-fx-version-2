@@ -31,13 +31,7 @@ public class ChatController {
     @FXML private TextField  inputField;
     @FXML private Button     sendButton;
     @FXML private Button     fileButton;
-    @FXML private Button     callButton;       // 📞 start call
-    @FXML private Button     groupCallButton;  // 👥 start group call
     @FXML private Button     newGroupButton;
-    @FXML private HBox       callBar;          // shown during active call
-    @FXML private Label      callStatusLabel;  // "In call with alice..."
-    @FXML private Button     muteButton;       // 🎤 / 🔇
-    @FXML private Button     endCallButton;    // end call
     @FXML private ListView<String> userListView;
     @FXML private Label      chatTargetLabel;
     @FXML private Label      statusLabel;
@@ -56,7 +50,6 @@ public class ChatController {
     private String           privateTarget = null;
     private String           groupTarget = null;
     private String           activeHistoryKey = "PUBLIC";
-    private CallManager      callManager;
 
     private final Map<String, List<HBox>> chatHistory  = new ConcurrentHashMap<>();
     private final ObservableList<String>  onlineUsers  = FXCollections.observableArrayList();
@@ -90,7 +83,6 @@ public class ChatController {
         this.connection  = conn;
         this.myUsername  = username;
         this.stage       = stage;
-        this.callManager = new CallManager(conn, username);
 
         chatHistory.put("PUBLIC", new ArrayList<>());
         userListView.setItems(onlineUsers);
@@ -111,15 +103,12 @@ public class ChatController {
         setupUserListClickHandler();
         setupGroupListClickHandler();
         setupInputHandlers();
-        setupCallHandlers();
         setupWindowCloseHandler();
         startListenerThread();
 
         chatTargetLabel.setText("# public");
         statusLabel.setText("connected as  " + username);
         clearPrivateButton.setVisible(false);
-        callBar.setVisible(false);
-        callBar.setManaged(false);
 
         requestPublicHistory();
     }
@@ -128,7 +117,6 @@ public class ChatController {
 
     private void setupWindowCloseHandler() {
         stage.setOnCloseRequest((WindowEvent e) -> {
-            if (callManager.isInCall()) callManager.endCall();
             transferCancelled.replaceAll((k, v) -> true);
             connection.send(new Message(MessageType.LEAVE, myUsername, null, null));
             try { Thread.sleep(150); } catch (InterruptedException ignored) {}
@@ -144,47 +132,6 @@ public class ChatController {
         newGroupButton.setOnAction(e -> showCreateGroupDialog());
     }
 
-    // ── Call Handlers ─────────────────────────────────────────────────────────
-
-    private void setupCallHandlers() {
-        callButton.setOnAction(e -> {
-            if (privateTarget == null) {
-                showAlert("Click a user first to start a 1-to-1 call.");
-                return;
-            }
-            try {
-                callManager.startOneToOneCall(privateTarget);
-                showCallBar("Calling " + privateTarget + "…");
-            } catch (Exception ex) {
-                showAlert("Could not start call: " + ex.getMessage());
-            }
-        });
-
-        groupCallButton.setOnAction(e -> {
-            if (groupTarget == null) {
-                showAlert("Select a group first, then start group call.");
-                return;
-            }
-            try {
-                callManager.startGroupCall(groupTarget);
-                showCallBar("Group call started — waiting for members...");
-            } catch (Exception ex) {
-                showAlert("Could not start group call: " + ex.getMessage());
-            }
-        });
-
-        muteButton.setOnAction(e -> {
-            boolean nowMuted = !callManager.isMuted(); // what we're switching TO
-            callManager.setMuted(nowMuted);
-            muteButton.setText(nowMuted ? "🔇 Unmute" : "🎤 Mute");
-        });
-
-        endCallButton.setOnAction(e -> {
-            callManager.endCall();
-            hideCallBar();
-            appendSystemNote("Call ended.");
-        });
-    }
 
     @FXML
     private void handleSend() {
@@ -200,55 +147,11 @@ public class ChatController {
         inputField.clear();
     }
 
-    // ── Call Bar UI ───────────────────────────────────────────────────────────
-
-    private void showCallBar(String status) {
-        callStatusLabel.setText(status);
-        callBar.setVisible(true);
-        callBar.setManaged(true);
-        muteButton.setText("🎤 Mute");
-    }
-
-    private void hideCallBar() {
-        callBar.setVisible(false);
-        callBar.setManaged(false);
-    }
-
     private void appendSystemNote(String text) {
         HBox note = buildSystemNote(text);
         String key = activeHistoryKey != null ? activeHistoryKey : "PUBLIC";
         saveToHistory(key, note);
         appendNode(note);
-    }
-
-    // ── Incoming Call Dialog ──────────────────────────────────────────────────
-
-    private void showIncomingCallDialog(String fromUser, String callType) {
-        String title = callType.startsWith("GROUP:")
-                ? "Group call from " + fromUser
-                : fromUser + " is calling you";
-
-        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-        alert.setTitle("Incoming Call");
-        alert.setHeaderText(title);
-        alert.setContentText("Do you want to answer?");
-
-        ButtonType btnAccept = new ButtonType("📞 Answer");
-        ButtonType btnReject = new ButtonType("❌ Decline");
-        alert.getButtonTypes().setAll(btnAccept, btnReject);
-
-        alert.showAndWait().ifPresent(result -> {
-            if (result == btnAccept) {
-                try {
-                    callManager.acceptCall();
-                    showCallBar("In call with " + fromUser + "…");
-                } catch (Exception e) {
-                    showAlert("Could not start call: " + e.getMessage());
-                }
-            } else {
-                callManager.rejectCall();
-            }
-        });
     }
 
     // ── File Send Dialog ──────────────────────────────────────────────────────
@@ -532,34 +435,6 @@ public class ChatController {
                 case FILE_META:   handleFileMeta(msg);   break;
                 case FILE_CHUNK:  handleFileChunk(msg);  break;
                 case FILE_CANCEL: handleFileCancel(msg); break;
-
-                // ── Call signaling ─────────────────────────────────────────────
-
-                case CALL_REQUEST:
-                    callManager.incomingCall(msg.getSender(), msg.getContent());
-                    showIncomingCallDialog(msg.getSender(), msg.getContent());
-                    break;
-
-                case CALL_ACCEPT:
-                    try {
-                        callManager.onCallAccepted(msg.getContent());
-                        showCallBar("In call with " + msg.getSender() + "…");
-                    } catch (Exception e) {
-                        showAlert("Call failed: " + e.getMessage());
-                    }
-                    break;
-
-                case CALL_REJECT:
-                    callManager.onCallRejected(msg.getContent());
-                    hideCallBar();
-                    appendSystemNote(msg.getSender() + " declined the call.");
-                    break;
-
-                case CALL_END:
-                    callManager.onCallEnded();
-                    hideCallBar();
-                    appendSystemNote(msg.getSender() + " ended the call.");
-                    break;
 
                 case JOIN:
                     HBox jn = buildSystemNote(msg.getContent());
@@ -891,3 +766,4 @@ public class ChatController {
         }
     }
 }
+

@@ -11,25 +11,29 @@
 
 <StackPane prefHeight="604.0" prefWidth="696.0" styleClass="root-pane" stylesheets="@chat.css" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.uni_fx.LoginController">
 
-    <HBox alignment="CENTER_RIGHT" spacing="8" StackPane.alignment="TOP_RIGHT">
+    <HBox alignment="CENTER_RIGHT" spacing="8"
+         maxWidth="-1.0" maxHeight="-1.0"
+         StackPane.alignment="TOP_RIGHT">
         <padding><Insets top="12" right="12" bottom="0" left="0" /></padding>
+
         <Button fx:id="fullscreenBtn" styleClass="btn-ghost" text="[ ]" />
         <Button fx:id="closeBtn" styleClass="btn-ghost" text="X" />
+
     </HBox>
 
     <VBox alignment="CENTER" maxWidth="422.0" prefHeight="314.0" prefWidth="422.0" spacing="20">
         <padding><Insets bottom="40" left="40" right="40" top="40" /></padding>
 
         <!-- Brand -->
-        <Label fx:id="titleLabel" style="-fx-font-size: 28px;" styleClass="topbar-brand" text="goriber messenger" />
+        <Label fx:id="titleLabel" style="-fx-font-size: 28px;" styleClass="topbar-brand" text="Bazinga Chat" />
 
-        <Label style="-fx-font-size: 12px;" styleClass="topbar-status" text="lan messenger" />
+        <Label style="-fx-font-size: 12px;" styleClass="topbar-status" text="BAZINGA" />
 
         <!-- Username field -->
-        <TextField fx:id="usernameField" maxWidth="260" onAction="#handleLogin" promptText="Naam ki?" styleClass="input-field" />
-        <PasswordField fx:id="passwordField" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" onAction="#handleLogin" prefHeight="40.0" prefWidth="260.0" promptText="password de" />
-      <Button fx:id="connectButton" maxWidth="260" onAction="#handleLogin" prefWidth="260" styleClass="btn-send" text="LOGIN" />
-      <Button fx:id="registerButton" maxWidth="260" onAction="#handleRegister" prefWidth="260" styleClass="btn-ghost" text="REGISTER" />
+        <TextField fx:id="usernameField" maxWidth="260" onAction="#handleLogin" promptText="Identify Yourself" styleClass="input-field" />
+        <PasswordField fx:id="passwordField" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" onAction="#handleLogin" prefHeight="40.0" prefWidth="260.0" promptText="Secret code" />
+      <Button fx:id="connectButton" maxWidth="260" onAction="#handleLogin" prefWidth="260" styleClass="btn-send" text="KNOCK 3x" />
+      <Button fx:id="registerButton" maxWidth="260" onAction="#handleRegister" prefWidth="260" styleClass="btn-ghost" text="Sign the Roommate Agreement" />
                 <!-- Error -->
         <Label fx:id="errorLabel" maxWidth="260" style="-fx-text-fill: #ff6b6b;" styleClass="topbar-status" text="" wrapText="true" />
     </VBox>

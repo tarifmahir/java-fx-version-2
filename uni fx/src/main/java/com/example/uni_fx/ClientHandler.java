@@ -7,21 +7,6 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * ClientHandler runs per connected client and handles all TCP messages.
- *
- * CALL SIGNALING FLOW:
- * ────────────────────
- * 1-to-1 call:
- *   Alice sends CALL_REQUEST  → server forwards to Bob
- *   Bob   sends CALL_ACCEPT   → server forwards to Alice
- *                               server also tells both their peer's UDP address
- *   Either sends CALL_END     → server forwards to other, closes call
- *
- * Group call:
- *   Alice sends CALL_REQUEST (content="GROUP:roomName") → server broadcasts to all
- *   Each member sends CALL_ACCEPT (content=their UDP port)
- *   Server registers them in the AudioMixer for that room
- *   Server sends back mixer's UDP address so clients stream to mixer
- *   Either sends CALL_END → server removes from mixer, notifies room
  */
 public class ClientHandler implements Runnable {
 
@@ -33,8 +18,6 @@ public class ClientHandler implements Runnable {
     private String  password;
     private boolean registered = false;
 
-    // UDP port this client is using for audio (set when CALL_ACCEPT received)
-    private int audioPort = -1;
 
     public ClientHandler(Socket socket) {
         this.socket = socket;
@@ -130,24 +113,6 @@ public class ClientHandler implements Runnable {
                         forwardToUser(msg.getReceiver(), msg);
                         break;
 
-                    // ── Call signaling ────────────────────────────────────────
-
-                    case CALL_REQUEST:
-                        handleCallRequest(msg);
-                        break;
-
-                    case CALL_ACCEPT:
-                        handleCallAccept(msg);
-                        break;
-
-                    case CALL_REJECT:
-                        handleCallReject(msg);
-                        break;
-
-                    case CALL_END:
-                        handleCallEnd(msg);
-                        break;
-
                     case LEAVE:
                         cleanup();
                         return;
@@ -160,132 +125,6 @@ public class ClientHandler implements Runnable {
         }
     }
 
-    // ── Call Signaling Handlers ───────────────────────────────────────────────
-
-    /**
-     * CALL_REQUEST:
-     * - For 1-to-1: forward to the named receiver.
-     *   content = "1TO1"
-     * - For group: broadcast to everyone except caller.
-     *   content = "GROUP:roomName"
-     */
-    private void handleCallRequest(Message msg) {
-        String content = msg.getContent();
-
-        if (content.startsWith("GROUP:")) {
-            String roomName = content.substring(6);
-            Set<String> members = ServerMain.groupMembers.get(roomName);
-            if (members == null || !members.contains(username)) {
-                send(new Message(MessageType.CALL_REJECT, "SERVER", username,
-                        "Group action denied"));
-                return;
-            }
-
-            for (String member : members) {
-                if (member.equals(username)) continue;
-                ClientHandler client = ServerMain.onlineUsers.get(member);
-                if (client != null) {
-                    client.send(new Message(MessageType.CALL_REQUEST,
-                            username, client.username, content));
-                }
-            }
-        } else {
-            // 1-to-1: forward to named receiver
-            forwardToUser(msg.getReceiver(), new Message(
-                    MessageType.CALL_REQUEST, username, msg.getReceiver(), content));
-        }
-    }
-
-    /**
-     * CALL_ACCEPT:
-     * - content = "udpPort:callType"  e.g. "52341:1TO1" or "52341:GROUP:roomName"
-     *
-     * For 1-to-1:
-     *   - Store this client's UDP port
-     *   - Forward ACCEPT to caller with this client's IP:port
-     *   - Also send caller's IP:port back to this client
-     *   So both know where to send their audio directly (P2P)
-     *
-     * For group:
-     *   - Register this client in the AudioMixer for the room
-     *   - Send back the mixer's address so client streams to mixer
-     */
-    private void handleCallAccept(Message msg) throws UnknownHostException {
-        String[] parts    = msg.getContent().split(":", 2);
-        int      udpPort  = Integer.parseInt(parts[0]);
-        String   callType = parts[1]; // "1TO1" or "GROUP:roomName"
-
-        this.audioPort = udpPort;
-        String clientIp = socket.getInetAddress().getHostAddress();
-
-        if (callType.equals("1TO1")) {
-            // Get the caller's handler
-            ClientHandler caller = ServerMain.onlineUsers.get(msg.getReceiver());
-            if (caller == null) return;
-
-            // Tell the caller: "callee is at IP:port, open your UDP to them"
-            caller.send(new Message(MessageType.CALL_ACCEPT,
-                    username, caller.username,
-                    clientIp + ":" + udpPort));
-
-            // Tell this client: "caller is at IP:port, open your UDP to them"
-            String callerIp = caller.socket.getInetAddress().getHostAddress();
-            send(new Message(MessageType.CALL_ACCEPT,
-                    caller.username, username,
-                    callerIp + ":" + caller.audioPort));
-
-        } else if (callType.startsWith("GROUP:")) {
-            String roomName = callType.substring(6);
-
-            // Register in mixer
-            InetSocketAddress clientAddr =
-                    new InetSocketAddress(clientIp, udpPort);
-            ServerMain.audioMixer.joinRoom(roomName, username, clientAddr);
-
-            // Tell client to stream audio to the mixer
-            String mixerAddr = InetAddress.getLocalHost().getHostAddress()
-                    + ":" + AudioMixer.MIXER_PORT;
-            send(new Message(MessageType.CALL_ACCEPT,
-                    "SERVER", username, mixerAddr));
-        }
-    }
-
-    /**
-     * CALL_REJECT: forward rejection to whoever sent the call request.
-     */
-    private void handleCallReject(Message msg) {
-        forwardToUser(msg.getReceiver(), new Message(
-                MessageType.CALL_REJECT, username, msg.getReceiver(),
-                msg.getContent()));
-    }
-
-    /**
-     * CALL_END: clean up the call.
-     * For 1-to-1: notify the other party.
-     * For group: remove from mixer, notify all room members.
-     */
-    private void handleCallEnd(Message msg) {
-        String callType = msg.getContent();
-
-        if (callType.equals("1TO1")) {
-            forwardToUser(msg.getReceiver(), new Message(
-                    MessageType.CALL_END, username, msg.getReceiver(), "1TO1"));
-        } else if (callType.startsWith("GROUP:")) {
-            ServerMain.audioMixer.leaveRoom(username);
-            String roomName = callType.substring(6);
-            Set<String> members = ServerMain.groupMembers.get(roomName);
-            if (members != null) {
-                for (String member : members) {
-                    if (member.equals(username)) continue;
-                    ClientHandler client = ServerMain.onlineUsers.get(member);
-                    if (client != null) {
-                        client.send(new Message(MessageType.CALL_END,
-                                username, client.username, callType));
-                    }
-                }
-            }
-        }
-    }
 
     private void handleGroupCreate(Message msg) {
         String groupId = msg.getGroupId();
@@ -437,8 +276,6 @@ public class ClientHandler implements Runnable {
     private void cleanup() {
         try {
             if (registered) {
-                // Leave any active group calls
-                ServerMain.audioMixer.leaveRoom(username);
                 ServerMain.onlineUsers.remove(username);
                 broadcast(new Message(MessageType.LEAVE, "SERVER", null,
                         username + " left the chat"));

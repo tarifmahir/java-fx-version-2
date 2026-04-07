@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+
+<BorderPane
+    xmlns="http://javafx.com/javafx"
+    xmlns:fx="http://javafx.com/fxml"
+    fx:controller="com.example.uni_fx.ChatController"
+    stylesheets="@chat.css"
+    minWidth="820"
+    minHeight="560"
+    styleClass="root-pane">
+
+    <!-- ══ TOP BAR ══════════════════════════════════════════ -->
+    <top>
+        <VBox>
+            <!-- Main topbar -->
+            <HBox styleClass="topbar" alignment="CENTER_LEFT" spacing="12">
+                <padding><Insets top="12" right="20" bottom="12" left="20"/></padding>
+                <Label text="UNIMSG" styleClass="topbar-brand"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="chatTargetLabel" styleClass="topbar-target" text="# public"/>
+                <Button fx:id="clearPrivateButton"
+                        text="✕ back to public"
+                        onAction="#handleClearPrivate"
+                        styleClass="btn-ghost" visible="false"/>
+                <Region HBox.hgrow="ALWAYS"/>
+
+                <Button fx:id="newGroupButton" text="+ New Group" styleClass="btn-ghost"/>
+
+                <Label fx:id="statusLabel" styleClass="topbar-status" text="connecting..."/>
+                <Button fx:id="fullscreenBtn" text="[ ]" styleClass="btn-ghost"/>
+                <Button fx:id="closeBtn" text="X" styleClass="btn-ghost"/>
+            </HBox>
+
+        </VBox>
+    </top>
+
+    <!-- ══ CENTER ════════════════════════════════════════════ -->
+    <center>
+        <VBox styleClass="center-pane">
+            <ScrollPane fx:id="messageScrollPane"
+                        fitToWidth="true" VBox.vgrow="ALWAYS"
+                        styleClass="message-scroll"
+                        hbarPolicy="NEVER" vbarPolicy="AS_NEEDED">
+                <VBox fx:id="messageContainer" styleClass="message-container" spacing="2"/>
+            </ScrollPane>
+
+            <!-- Input row -->
+            <HBox styleClass="input-row" spacing="8" alignment="CENTER">
+                <padding><Insets top="12" right="16" bottom="12" left="16"/></padding>
+                <Button fx:id="fileButton" text="📎" styleClass="btn-file"/>
+                <TextField fx:id="inputField" promptText="type a message…"
+                           styleClass="input-field" HBox.hgrow="ALWAYS"/>
+                <Button fx:id="sendButton" text="SEND" onAction="#handleSend" styleClass="btn-send"/>
+            </HBox>
+        </VBox>
+    </center>
+
+    <!-- ══ SIDEBAR ═══════════════════════════════════════════ -->
+    <right>
+        <VBox fx:id="sidebarBox" styleClass="sidebar" prefWidth="200" spacing="0">
+            <HBox styleClass="sidebar-header" alignment="CENTER_LEFT" spacing="8">
+                <padding><Insets top="14" right="16" bottom="14" left="16"/></padding>
+                <Label text="USERS" styleClass="sidebar-title"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="onlineCountLabel" text="0 online" styleClass="online-count"/>
+            </HBox>
+            <ListView fx:id="userListView" styleClass="user-list" VBox.vgrow="ALWAYS"/>
+            <HBox styleClass="sidebar-header" alignment="CENTER_LEFT" spacing="8">
+                <padding><Insets top="10" right="16" bottom="10" left="16"/></padding>
+                <Label text="GROUPS" styleClass="sidebar-title"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="groupCountLabel" text="0" styleClass="online-count"/>
+            </HBox>
+            <ListView fx:id="groupListView" styleClass="user-list" prefHeight="120" />
+            <Label text="click to DM" styleClass="sidebar-hint" wrapText="true">
+                <padding><Insets top="8" right="14" bottom="12" left="14"/></padding>
+            </Label>
+        </VBox>
+    </right>
+
+</BorderPane>

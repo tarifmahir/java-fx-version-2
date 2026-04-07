@@ -17,20 +17,10 @@ import java.util.Base64;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
-/**
- * ServerMain starts two things:
- *
- * 1. TCP ServerSocket on port 5000 — handles all chat/file/signaling messages
- *    Each connected client gets its own ClientHandler thread.
- *
- * 2. AudioMixer on UDP port 5001 — handles group voice call audio mixing.
- *    The mixer runs in its own thread alongside the TCP server.
- *    For 1-to-1 calls, the mixer is bypassed — clients talk directly.
- */
+
 public class ServerMain {
 
     public static final int TCP_PORT   = 5000;
-    public static final int MIXER_PORT = 5001;
     public static final Path GROUPS_FILE = Path.of("groups.txt");
     public static final Path CHAT_HISTORY_FILE = Path.of("chat_history.txt");
 
@@ -41,8 +31,6 @@ public class ServerMain {
     public static ConcurrentHashMap<String, Set<String>> groupMembers = new ConcurrentHashMap<>();
     public static ConcurrentHashMap<String, Set<String>> userGroups = new ConcurrentHashMap<>();
     public static ConcurrentHashMap<String, String> groupNames = new ConcurrentHashMap<>();
-    // The global audio mixer instance (used by ClientHandler for call signaling)
-    public static AudioMixer audioMixer = new AudioMixer();
     private static final DateTimeFormatter HISTORY_TIME = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
     static{
         passwords.put("Abid", "Esha");
@@ -217,14 +205,7 @@ public class ServerMain {
     public static void main(String[] args) {
         loadGroupsFromFile();
 
-        // Start the audio mixer on a background thread
-        Thread mixerThread = new Thread(audioMixer);
-        mixerThread.setDaemon(true);
-        mixerThread.setName("audio-mixer");
-        mixerThread.start();
-
         System.out.println("Server started on TCP port " + TCP_PORT);
-        System.out.println("Audio mixer started on UDP port " + MIXER_PORT);
 
         // Start TCP server for chat/signaling
         try (ServerSocket serverSocket = new ServerSocket(TCP_PORT)) {

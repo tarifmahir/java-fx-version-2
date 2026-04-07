@@ -28,9 +28,6 @@
                         styleClass="btn-ghost" visible="false"/>
                 <Region HBox.hgrow="ALWAYS"/>
 
-                <!-- Call buttons (shown in topbar) -->
-                <Button fx:id="callButton"     text="📞 Call"         styleClass="btn-call"/>
-                <Button fx:id="groupCallButton" text="👥 Group Call"  styleClass="btn-call"/>
                 <Button fx:id="newGroupButton" text="+ New Group" styleClass="btn-ghost"/>
 
                 <Label fx:id="statusLabel" styleClass="topbar-status" text="connecting..."/>
@@ -38,16 +35,6 @@
                 <Button fx:id="closeBtn" text="X" styleClass="btn-ghost"/>
             </HBox>
 
-            <!-- Active call bar (hidden until call starts) -->
-            <HBox fx:id="callBar" styleClass="call-bar" alignment="CENTER_LEFT"
-                  spacing="12" visible="false" managed="false">
-                <padding><Insets top="8" right="20" bottom="8" left="20"/></padding>
-                <Label text="🔴" styleClass="call-indicator"/>
-                <Label fx:id="callStatusLabel" styleClass="call-status-label" text="In call…"/>
-                <Region HBox.hgrow="ALWAYS"/>
-                <Button fx:id="muteButton"   text="🎤 Mute"    styleClass="btn-call-ctrl"/>
-                <Button fx:id="endCallButton" text="📵 End Call" styleClass="btn-end-call"/>
-            </HBox>
         </VBox>
     </top>
 
@@ -89,7 +76,7 @@
                 <Label fx:id="groupCountLabel" text="0" styleClass="online-count"/>
             </HBox>
             <ListView fx:id="groupListView" styleClass="user-list" prefHeight="120" />
-            <Label text="click to DM  ·  📞 to call" styleClass="sidebar-hint" wrapText="true">
+            <Label text="click to DM" styleClass="sidebar-hint" wrapText="true">
                 <padding><Insets top="8" right="14" bottom="12" left="14"/></padding>
             </Label>
         </VBox>
